@@ -895,7 +895,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-[100dvh] bg-slate-50 text-slate-900 font-sans antialiased flex flex-col lg:flex-row w-full max-w-full overflow-x-hidden relative print:bg-white print:overflow-visible">
+    <div className="min-h-[100dvh] bg-slate-50 text-slate-900 font-sans antialiased flex flex-col lg:flex-row w-full max-w-full overflow-x-clip relative print:bg-white print:overflow-visible">
       
       {/* Sidebar Navigation */}
       <Sidebar
@@ -915,7 +915,7 @@ export default function App() {
 
       {/* Main Workspace Area */}
       <div 
-        className={`flex-1 flex flex-col min-h-[100dvh] transition-all duration-300 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] lg:pb-12 min-w-0 w-full max-w-full overflow-x-hidden print:ml-0 print:p-0 print:min-h-0 print:overflow-visible ${
+        className={`flex-1 flex flex-col min-h-[100dvh] transition-all duration-300 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] lg:pb-12 min-w-0 w-full max-w-full overflow-x-clip print:ml-0 print:p-0 print:min-h-0 print:overflow-visible ${
           collapsed ? 'lg:ml-[68px] ml-0' : 'lg:ml-64 ml-0'
         }`}
       >
@@ -942,7 +942,7 @@ export default function App() {
 
         {/* Role Simulator Bar HANYA untuk Lead Developer / Super Admin atau sesi simulasi yang sah */}
         {canSwitchRole && (
-          <div className="mt-16 w-full max-w-full overflow-x-hidden print:hidden">
+          <div className="mt-16 w-full max-w-full overflow-x-clip print:hidden">
             <RoleSimulatorBar
               currentUser={currentUser}
               pekerjaList={pekerjaList}
@@ -953,7 +953,7 @@ export default function App() {
         )}
 
         {/* Tab Panel Viewports */}
-        <main className="flex-1 p-3 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto min-w-0 overflow-x-hidden print:p-0 print:m-0 print:max-w-none print:overflow-visible">
+        <main className="flex-1 p-3 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto min-w-0 overflow-x-clip print:p-0 print:m-0 print:max-w-none print:overflow-visible">
           
           {/* Akses Modul Dibatasi Fallback */}
           {currentUser && Array.isArray(currentUser.allowedTabs) && !currentUser.allowedTabs.includes(activeTab) && (

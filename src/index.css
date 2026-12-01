@@ -5,7 +5,7 @@ html {
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
   overscroll-behavior-y: contain;
-  overflow-x: hidden;
+  overflow-x: clip;
   width: 100%;
   max-width: 100vw;
 }
@@ -15,9 +15,7 @@ body {
   padding: 0;
   width: 100%;
   max-width: 100vw;
-  overflow-x: hidden;
-  overscroll-behavior-y: contain;
-  position: relative;
+  overflow-x: clip;
   min-height: 100vh;
   min-height: 100dvh;
   -webkit-font-smoothing: antialiased;
@@ -26,8 +24,7 @@ body {
 #root {
   width: 100%;
   max-width: 100vw;
-  overflow-x: hidden;
-  overscroll-behavior-y: contain;
+  overflow-x: clip;
   min-height: 100vh;
   min-height: 100dvh;
   display: flex;

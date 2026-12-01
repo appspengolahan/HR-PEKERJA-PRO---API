@@ -1,8 +1,7 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { 
   CalendarCheck, 
   Plus, 
-  Search, 
   Printer, 
   Edit3, 
   Trash2, 
@@ -72,10 +71,10 @@ export const TabPresensi: React.FC<TabPresensiProps> = ({
   currentUser,
   onRealignPresensi
 }) => {
-  const [selectedBulan, setSelectedBulan] = useState(() => String(getWibDateParts().month));
-  const [selectedTahun, setSelectedTahun] = useState(() => String(getWibDateParts().year));
+  const [selectedBulan, setSelectedBulan] = useState('');
+  const [selectedTahun, setSelectedTahun] = useState('');
   const [selectedNama, setSelectedNama] = useState('');
-  const [activeFilter, setActiveFilter] = useState<{ bulan: string; tahun: string; nama: string } | null>(null);
+  const filterSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingRecord, setEditingRecord] = useState<PresensiIjinRecord | null>(null);
@@ -146,7 +145,7 @@ export const TabPresensi: React.FC<TabPresensiProps> = ({
     return new Set(filteredPekerja.map(p => p.nama.trim().toUpperCase()));
   }, [filteredPekerja]);
 
-  // Daftar presensi yang ditampilkan disaring sesuai otoritas peran dan filter aktif
+  // Daftar presensi yang ditampilkan disaring otomatis sesuai otoritas peran dan filter aktif
   const displayedPresensiList = useMemo(() => {
     const scopedList = (currentUser?.role === 'Super Admin' && currentScope === 'ALL')
       ? presensiList
@@ -156,11 +155,11 @@ export const TabPresensi: React.FC<TabPresensiProps> = ({
           return isWorkerInUserScope({ nama: r.nama, unit: r.unit, sekup: r.sekup, unitSekup: rUnitSekup } as any, currentUser || null, currentScope);
         });
 
-    if (!activeFilter) return scopedList;
+    if (!selectedBulan && !selectedTahun && !selectedNama) return scopedList;
 
-    const targetMonth = activeFilter.bulan ? Number(activeFilter.bulan) : 0;
-    const targetYear = activeFilter.tahun ? Number(activeFilter.tahun) : 0;
-    const targetNama = (activeFilter.nama || '').trim().toUpperCase();
+    const targetMonth = selectedBulan ? Number(selectedBulan) : 0;
+    const targetYear = selectedTahun ? Number(selectedTahun) : 0;
+    const targetNama = (selectedNama || '').trim().toUpperCase();
 
     return scopedList.filter(r => {
       if (targetNama && (r.nama || '').trim().toUpperCase() !== targetNama) {
@@ -174,30 +173,44 @@ export const TabPresensi: React.FC<TabPresensiProps> = ({
       }
       return true;
     });
-  }, [presensiList, allowedWorkerNames, currentUser, currentScope, activeFilter]);
+  }, [presensiList, allowedWorkerNames, currentUser, currentScope, selectedBulan, selectedTahun, selectedNama]);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [currentScope, activeFilter, displayedPresensiList.length]);
+  }, [currentScope, selectedBulan, selectedTahun, selectedNama, displayedPresensiList.length]);
+
+  useEffect(() => {
+    return () => {
+      if (filterSyncTimerRef.current) {
+        clearTimeout(filterSyncTimerRef.current);
+      }
+    };
+  }, []);
 
   const paginatedPresensiList = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
     return displayedPresensiList.slice(start, start + pageSize);
   }, [displayedPresensiList, currentPage, pageSize]);
 
-  const handleApplyFilter = () => {
+  const triggerLiveFilterSync = (bulan: string, tahun: string, nama: string) => {
     setCurrentPage(1);
-    setActiveFilter({
-      bulan: selectedBulan,
-      tahun: selectedTahun,
-      nama: selectedNama
-    });
-    onFilterChange(selectedBulan, selectedTahun, selectedNama);
+    if (filterSyncTimerRef.current) {
+      clearTimeout(filterSyncTimerRef.current);
+    }
+    if (!bulan && !tahun && !nama) return;
+    filterSyncTimerRef.current = setTimeout(() => {
+      onFilterChange(bulan, tahun, nama);
+    }, 350);
   };
 
   const handleResetFilter = () => {
     setCurrentPage(1);
-    setActiveFilter(null);
+    setSelectedBulan('');
+    setSelectedTahun('');
+    setSelectedNama('');
+    if (filterSyncTimerRef.current) {
+      clearTimeout(filterSyncTimerRef.current);
+    }
   };
 
   // Live preview calculation for Add Modal
@@ -545,13 +558,17 @@ export const TabPresensi: React.FC<TabPresensiProps> = ({
           </div>
         </div>
 
-        {/* Filter Bar */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+        {/* Filter Bar (Otomatis Memfilter Saat Berubah) */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <div>
             <label className="block text-slate-500 font-bold mb-1">Bulan</label>
             <select
               value={selectedBulan}
-              onChange={(e) => setSelectedBulan(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value;
+                setSelectedBulan(next);
+                triggerLiveFilterSync(next, selectedTahun, selectedNama);
+              }}
               className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 font-medium"
             >
               <option value="">-- Semua Bulan --</option>
@@ -565,7 +582,11 @@ export const TabPresensi: React.FC<TabPresensiProps> = ({
             <label className="block text-slate-500 font-bold mb-1">Tahun</label>
             <select
               value={selectedTahun}
-              onChange={(e) => setSelectedTahun(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value;
+                setSelectedTahun(next);
+                triggerLiveFilterSync(selectedBulan, next, selectedNama);
+              }}
               className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 font-medium"
             >
               <option value="">-- Semua Tahun --</option>
@@ -579,7 +600,11 @@ export const TabPresensi: React.FC<TabPresensiProps> = ({
             <label className="block text-slate-500 font-bold mb-1">Nama Pekerja (Opsional)</label>
             <select
               value={selectedNama}
-              onChange={(e) => setSelectedNama(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value;
+                setSelectedNama(next);
+                triggerLiveFilterSync(selectedBulan, selectedTahun, next);
+              }}
               className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 font-medium"
             >
               <option value="">-- Semua Pekerja di Tim --</option>
@@ -587,27 +612,6 @@ export const TabPresensi: React.FC<TabPresensiProps> = ({
                 <option key={p.id} value={p.nama}>{p.nama}</option>
               ))}
             </select>
-          </div>
-
-          <div className="flex items-end gap-2">
-            <button
-              onClick={handleApplyFilter}
-              disabled={isLoading}
-              className="flex-1 min-h-[44px] py-2 px-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <Search className="w-4 h-4" />
-              {isLoading ? 'Memuat...' : 'Tampilkan Data'}
-            </button>
-            {activeFilter && (
-              <button
-                type="button"
-                onClick={handleResetFilter}
-                className="min-h-[44px] px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-semibold border border-slate-200 transition-colors cursor-pointer whitespace-nowrap"
-                title="Tampilkan semua periode yang tersinkron"
-              >
-                Semua
-              </button>
-            )}
           </div>
         </div>
 
@@ -617,10 +621,20 @@ export const TabPresensi: React.FC<TabPresensiProps> = ({
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         
         <div className="p-3 sm:p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/50">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-bold text-slate-800">
               Daftar Ijin / Ketidakhadiran Tercatat ({displayedPresensiList.length} Entri)
             </span>
+            {(selectedBulan || selectedTahun || selectedNama) && (
+              <button
+                type="button"
+                onClick={handleResetFilter}
+                className="min-h-[32px] px-2.5 py-1 bg-slate-200/80 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer"
+                title="Tampilkan semua periode dan pekerja"
+              >
+                Reset Filter
+              </button>
+            )}
             <span className="sm:hidden px-2 py-0.5 rounded-full text-[9px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
               Geser Tabel ↔
             </span>
