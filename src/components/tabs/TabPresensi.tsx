@@ -71,8 +71,12 @@ export const TabPresensi: React.FC<TabPresensiProps> = ({
   currentUser,
   onRealignPresensi
 }) => {
-  const [selectedBulan, setSelectedBulan] = useState('');
-  const [selectedTahun, setSelectedTahun] = useState('');
+  const defaultWib = useMemo(() => getWibDateParts(), []);
+  const defaultBulan = String(defaultWib.month);
+  const defaultTahun = String(defaultWib.year);
+
+  const [selectedBulan, setSelectedBulan] = useState(defaultBulan);
+  const [selectedTahun, setSelectedTahun] = useState(defaultTahun);
   const [selectedNama, setSelectedNama] = useState('');
   const filterSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   
@@ -205,12 +209,10 @@ export const TabPresensi: React.FC<TabPresensiProps> = ({
 
   const handleResetFilter = () => {
     setCurrentPage(1);
-    setSelectedBulan('');
-    setSelectedTahun('');
+    setSelectedBulan(defaultBulan);
+    setSelectedTahun(defaultTahun);
     setSelectedNama('');
-    if (filterSyncTimerRef.current) {
-      clearTimeout(filterSyncTimerRef.current);
-    }
+    triggerLiveFilterSync(defaultBulan, defaultTahun, '');
   };
 
   // Live preview calculation for Add Modal
@@ -477,6 +479,15 @@ export const TabPresensi: React.FC<TabPresensiProps> = ({
     { val: '10', label: 'Oktober' }, { val: '11', label: 'November' }, { val: '12', label: 'Desember' }
   ];
 
+  const tahunOptions = useMemo(() => {
+    const baseYears = ['2025', '2026', '2027'];
+    if (!baseYears.includes(defaultTahun)) {
+      baseYears.push(defaultTahun);
+      baseYears.sort();
+    }
+    return baseYears;
+  }, [defaultTahun]);
+
   const handleOpenBlankOrSelectedSuratIjin = () => {
     const p = getWibDateParts();
     const dStr = p.dmy;
@@ -590,9 +601,9 @@ export const TabPresensi: React.FC<TabPresensiProps> = ({
               className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 font-medium"
             >
               <option value="">-- Semua Tahun --</option>
-              <option value="2025">2025</option>
-              <option value="2026">2026</option>
-              <option value="2027">2027</option>
+              {tahunOptions.map(y => (
+                <option key={y} value={y}>{y}</option>
+              ))}
             </select>
           </div>
 
@@ -625,12 +636,12 @@ export const TabPresensi: React.FC<TabPresensiProps> = ({
             <span className="text-xs font-bold text-slate-800">
               Daftar Ijin / Ketidakhadiran Tercatat ({displayedPresensiList.length} Entri)
             </span>
-            {(selectedBulan || selectedTahun || selectedNama) && (
+            {(selectedBulan !== defaultBulan || selectedTahun !== defaultTahun || selectedNama !== '') && (
               <button
                 type="button"
                 onClick={handleResetFilter}
                 className="min-h-[32px] px-2.5 py-1 bg-slate-200/80 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer"
-                title="Tampilkan semua periode dan pekerja"
+                title="Kembali ke bulan berjalan, tahun berjalan, dan semua pekerja di tim"
               >
                 Reset Filter
               </button>
